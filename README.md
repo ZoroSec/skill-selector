@@ -1,15 +1,23 @@
 # Skill Selector
 
-Make your coding agent ask **which skills to use** before it starts a new task.
+Make your coding agent ask which skills to use before it starts a new task.
 
-Skills are small instruction packs. For example, one skill may help build a website, another may help write tests, and another may help create images. This skill shows the useful choices first, explains why they fit, and lets you turn choices on, off, or add another skill.
+Skills are small instruction packs. For example, a skill can:
+
+- Build a website
+- Write tests
+- Create images
+
+Skill Selector shows relevant choices first and gives one short reason for each choice. Before work starts, you can keep a choice, remove a choice, or add another skill.
 
 ## What you get
 
 - A short list of skills that match your request
-- One plain-English reason for every suggestion
+- One short reason for every suggested skill
+- Locked display for required skills that you cannot disable
 - A way to keep, remove, or add skills before work starts
-- A menu in agents that support questions; a text fallback everywhere else
+- A selection menu in agents that support question tools
+- A text fallback in other agents
 
 ## Install
 
@@ -19,10 +27,17 @@ Open or download this folder:
 
 ### Codex
 
-Run this command:
+On macOS or Linux, run this command:
 
 ```sh
-python "$CODEX_HOME/skills/.system/skill-installer/scripts/install-skill-from-github.py" --url https://github.com/ZoroSec/skill-selector/tree/main/skills/skill-selector
+python "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-installer/scripts/install-skill-from-github.py" --url https://github.com/ZoroSec/skill-selector/tree/main/skills/skill-selector
+```
+
+On Windows PowerShell, set `$codexHome` if `CODEX_HOME` is unset, then run the installer:
+
+```powershell
+$codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$HOME\.codex" }
+python "$codexHome\skills\.system\skill-installer\scripts\install-skill-from-github.py" --url https://github.com/ZoroSec/skill-selector/tree/main/skills/skill-selector
 ```
 
 ### Claude web or Claude Desktop
@@ -30,65 +45,85 @@ python "$CODEX_HOME/skills/.system/skill-installer/scripts/install-skill-from-gi
 1. Download [skill-selector-v1.3.0.zip](https://github.com/ZoroSec/skill-selector/releases/download/v1.3.0/skill-selector-v1.3.0.zip).
 2. In Claude, open **Customize** (or **Plugins**) > **Skills**.
 3. Click **+** > **Create skill** > **Upload a skill**.
-4. Choose `skill-selector-v1.3.0.zip`, then turn it on.
+4. Select `skill-selector-v1.3.0.zip` and enable it.
 
-Do not upload the ZIP in an ordinary chat and ask Claude to install it. Chat cannot change your account settings. You must use the Skills page. If you do not see Skills, turn on **Code execution and file creation** in Claude Settings > Capabilities first.
+Do not upload the ZIP in a normal chat or ask Claude to install it. You must use the Skills page. If you do not see Skills, enable **Code execution and file creation** in **Settings > Capabilities** first.
 
-The uploaded skill also syncs to Claude Code when you sign in with the same Claude account. Start a new Claude Code session after uploading.
+NOTE: Chat cannot change your account settings.
 
-**Make Claude ask before each task:** Installing a skill alone does not make it run on every prompt. Open **Settings > Your Claude > Instructions** (or **Settings > Account > Instructions for Claude**) and add:
+NOTE: The uploaded skill syncs to Claude Code when you sign in to the same Claude account with `/login` (not API-key-only auth).
+
+After you upload the skill, start a new Claude Code session.
+
+Open **Settings > Your Claude > Instructions** (or **Settings > Account > Instructions for Claude**) and add:
 
 ```text
-Before starting a new substantive task, use the skill-selector skill to suggest relevant available skills and explain why each is useful. Wait for me to choose, remove, or add skills before starting. Do not repeat the selection for follow-up messages in the same task.
+Before starting a new substantive task, use the skill-selector skill. Suggest relevant available skills with one short reason for each, and wait for me to keep, remove, or add skills before starting work. Do not repeat the selection for follow-up messages in the same task.
 ```
 
-Start a new chat and test with: “Use skill-selector and show an interactive skill selection menu before creating a portfolio website.” Claude decides when to load skills and display interactive visuals, so the menu is not guaranteed. If the menu cannot submit choices to the conversation, copy the selected names into chat. If interactive visuals are unavailable, reply with skill names and `continue`.
+NOTE: Installing a skill alone does not make it run on every prompt.
 
-To add a skill that is not installed, ask Skill Selector to find it. When Claude can create files, it can prepare a ZIP for you to download and upload in Skills settings. You must enable the uploaded skill before using it; a copy in Claude's task sandbox is not a permanent account installation.
+Start a new chat and send this prompt:
+
+> Use skill-selector and show an interactive skill selection menu before creating a portfolio website.
+
+NOTE: Claude decides when to load skills and display custom visuals. The selection menu does not always appear.
+
+If the custom visual cannot submit choices, copy the output into chat. If custom visuals are unavailable, reply using the text fallback commands below.
+
+To add a skill that is not installed, ask Skill Selector to find it. When Claude can create files, it reviews the source and prepares a ZIP for download. Enable the uploaded skill in Skills settings before you use it.
+
+NOTE: A copy in Claude's task sandbox is not a permanent installation in your account.
 
 ### Claude Code, OpenCode, Antigravity, or another terminal agent
 
-First download the repository:
+First, clone the repository:
 
 ```sh
 git clone https://github.com/ZoroSec/skill-selector.git
 ```
 
-Then copy the `skills/skill-selector` folder into the matching folder below. The final file must be named `skill-selector/SKILL.md`.
+Copy the entire `skills/skill-selector` folder (including `assets/` and `references/`) into the target folder below. Make sure the final file is `skill-selector/SKILL.md`.
 
-| Agent | Copy it here for all projects |
+| Agent | Global skills folder |
 | --- | --- |
 | Claude Code | `~/.claude/skills/` |
 | OpenCode | `~/.config/opencode/skills/` |
-| Antigravity app or IDE | `~/.gemini/config/skills/` |
-| Antigravity CLI | `~/.gemini/antigravity-cli/skills/` |
+| Antigravity (app, IDE, or CLI) | `~/.gemini/config/skills/` |
 | Codex | `~/.codex/skills/` |
 
-Example for Claude Code on macOS or Linux:
+Example for Claude Code on macOS or Linux (removes any older copy first):
 
 ```sh
 mkdir -p ~/.claude/skills
+rm -rf ~/.claude/skills/skill-selector
 cp -R skill-selector/skills/skill-selector ~/.claude/skills/
 ```
 
-Example for Claude Code in Windows PowerShell:
+Example for Claude Code in Windows PowerShell (removes any older copy first):
 
 ```powershell
-New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
-Copy-Item -Recurse "skill-selector\skills\skill-selector" "$HOME\.claude\skills\"
+$dest = "$HOME\.claude\skills"
+New-Item -ItemType Directory -Force $dest | Out-Null
+Remove-Item -Recurse -Force "$dest\skill-selector" -ErrorAction SilentlyContinue
+Copy-Item -Recurse "skill-selector\skills\skill-selector" "$dest\"
 ```
 
-For a different agent, replace the destination folder with the one from the table. Restart the agent after installing.
+For another agent, replace the target folder with the one from the table. Restart the agent after you install or update the skill. You can delete the cloned `skill-selector` folder after copying.
 
 ## Use it once
 
-Ask your agent:
+Send this prompt to your agent:
 
 > Use skill-selector before building my portfolio website.
 
-It should suggest relevant skills, explain them, then wait for your choice. Pick the skills you want, remove ones you do not want, or add another available skill.
+The agent suggests relevant skills, gives one short reason for each, and waits for your choice. You can then:
 
-If your agent has no selection menu, reply in chat with one of these:
+- Keep the skills you want
+- Remove the skills you do not want
+- Add another available skill
+
+If the agent has no selection menu, reply in chat with one or more commands (comma- or newline-separated):
 
 ```text
 on frontend-design
@@ -97,12 +132,21 @@ add ui-styling
 continue
 ```
 
+Supported commands:
+
+- `on <skill>` — enable a skill for this task
+- `off <skill>` — remove a suggested skill for this task
+- `add <skill>` — add another skill by name
+- `none` — remove all optional skills (required skills remain active)
+- `skip` — bypass selection and start with no optional skills
+- `continue` — accept the current choices (or suggested defaults if sent alone) and start
+
 ## Make it ask every time
 
-Installing the skill makes it available. To make it appear before every new task, add this text to your agent's global instructions file:
+To make the selection menu appear before each new substantive task, add this text to your agent's global instructions file:
 
 ```md
-Before starting a new substantive task, use the `skill-selector` skill. Show relevant skills with a short reason for each one, then wait for my choices before starting work. Do not ask again for follow-up messages in the same task.
+Before starting a new substantive task, use the `skill-selector` skill. Suggest relevant available skills with one short reason for each, and wait for me to keep, remove, or add skills before starting work. Do not repeat the selection for follow-up messages in the same task.
 ```
 
 | Agent | Global instructions file |
@@ -112,11 +156,19 @@ Before starting a new substantive task, use the `skill-selector` skill. Show rel
 | Claude Code | `~/.claude/CLAUDE.md` |
 | Antigravity | `~/.gemini/AGENTS.md` |
 
-For an on-screen menu, tell the agent to use its built-in question tool when available. OpenCode uses `question`; Antigravity uses `ask_question`.
+To get a selection menu, tell the agent to use its built-in question tool when available.
 
-## Important
+| Agent | Selection tool or method |
+| --- | --- |
+| Codex | `visualize:visualize` |
+| Claude web or desktop | Custom visual (`assets/claude-selector.html`) or question tool |
+| Claude Code | `AskUserQuestion` |
+| OpenCode | `question` |
+| Antigravity | `ask_question` |
 
-This skill does not control an agent by itself. It gives the agent instructions for offering skill choices. Your agent must support Agent Skills and follow its global instructions for the menu to appear automatically.
+## Limits
+
+NOTE: This skill does not control an agent by itself. It provides instructions for offering skill choices. Your agent must support Agent Skills and follow its global instructions for the menu to appear automatically.
 
 ## Official docs
 

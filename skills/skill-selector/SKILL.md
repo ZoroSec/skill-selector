@@ -1,24 +1,119 @@
 ---
 name: skill-selector
-description: Preview and select available skills for a task, with relevance explanations and the option to add skills. Use when the user wants to review or choose skills before a task.
+description: >
+  Preview, recommend, and select available agent skills before a substantive
+  task, with short relevance reasons and an option to add or skip skills. Use
+  when the user asks which skills to use, wants to review or choose skills
+  before work starts, or sets up global pre-task skill selection. Do not use
+  for creating new skills, changing global settings, or follow-up turns in the
+  same task.
 ---
 
 # Skill selector
 
-Identify skills available to the current agent using its session catalog or supported discovery tools. If the catalog is incomplete, say what you can see; never invent skill names. Propose skills relevant to the user's task and explain each choice briefly. Include explicitly requested skills and any required by higher-priority instructions. These are proposed choices, not a guaranteed execution plan.
+Use this skill to offer relevant agent skills before a substantive task starts.
 
-When the user wants to choose skills before execution, show the proposed choices as on and let them switch choices off or add available skills. Prefer the host's own question or selection UI:
+## Precedence and when to skip
 
-- In Codex, when the `visualize:visualize` skill is listed, read and follow it to render an in-chat interactive selector that submits choices as a follow-up.
-- In Claude web or desktop chat, use the available interactive question or custom visual tool to present a skill selector. For a custom visual, read `assets/claude-selector.html` as a starting point, populate it with the actual available skills and their relevance, and render it using the host's visual tool. Offer selectable skills with relevance reasons and a way to add another skill. Use only the host's supported interaction APIs; never assume clicks automatically reach the conversation. If a visual cannot send choices back, display the selections for the user to copy into chat and wait for their message. If interactive tools are unavailable, use the text fallback below.
-- In OpenCode, use its built-in `question` tool when it is available.
-- In Antigravity, use its built-in `ask_question` tool when it is available.
-- In other hosts, use their documented multiple-choice question or option-picker capability when it is available.
+Follow this order of precedence:
 
-Show each suggested skill with a short relevance reason, let the user remove suggested skills, and include a write-in option for an available skill they want to add. Do not open a browser or start a server solely for selection. If the host has no selectable UI, list the skills and reasons in chat and ask the user to reply with `on <skill>`, `off <skill>`, `add <skill>`, or `continue`. Do not start the underlying task until choices are submitted.
+1. System and higher-priority instructions
+2. Explicit user instructions in the current message
+3. Skill selector defaults
 
-Verify added names against the skills available to the current session and explain their relevance before using them. If a name is ambiguous or unavailable, ask for clarification. Respect the selected choices for this task where higher-priority instructions permit. Explain any required skill that cannot be disabled; never pretend it was disabled. If another skill becomes necessary later, disclose it and offer a choice where permitted.
+Skip the selection menu in any of these cases:
 
-If the user wants to add a skill that is not available, help them find it using available discovery tools. Confirm the source and inspect the skill before packaging it. In Claude web or desktop chat, when file creation is available, prepare a ZIP containing the skill folder at its root (for example, `skill-name/SKILL.md`) and provide it for download. Explain that the user must upload it through Claude's Skills settings and enable it; do not claim that a sandbox copy is a permanent installation. Wait for the user to install and select it before treating it as available. If packaging is unavailable, link to the source and provide manual upload steps. Never install or execute an unreviewed skill without the user's authorization.
+- The user explicitly asks to skip selection (for example, `skip`, `no menu`, `just do it`, or `use defaults`).
+- The message is a follow-up in the same task and the task scope has not shifted to a new domain.
+- The user already gave exact skill selections with the task. Apply those choices directly.
+- The task is trivial or non-substantive during automatic invocation, unless the user explicitly invokes `skill-selector`.
 
-If the user provides selections together with the task, apply them directly. A preview-only request does not authorize executing the task. Choices apply to the current task unless the user specifies otherwise; do not modify global settings. This skill does not guarantee automatic invocation on every prompt or control the host's skill system.
+If the user asks for a preview only, show the suggestions and wait. Do not execute the underlying task.
+
+## Workflow
+
+### 1. Discover and suggest from metadata
+
+Check available skills using the session catalog or supported discovery tools.
+
+- Read only catalog metadata (`name` and `description`) during selection. Do not read full `SKILL.md` files until a skill is chosen or needed to remove ambiguity.
+- If the catalog is incomplete, state only the skills you can see. Never invent skill names.
+- Suggest at most 3 to 6 strongly relevant optional skills. Do not pad the list with weak matches.
+- If other catalog skills exist, state how many others are available and note that the user can ask to list or add them.
+- If two skills share a name, label each with its source, plugin, or path (for example, `plugin-name:skill-name`).
+- Separate required skills from optional suggestions. Mark required skills as locked and state the rule that requires each one.
+- If no skills are relevant, state that clearly. Offer **Continue without skills** plus a way to add a skill by name.
+
+NOTE: Suggestions are proposed choices, not a guaranteed execution plan.
+
+### 2. Show the selection menu
+
+Before the underlying task starts, show the selection menu and wait for the user to submit choices.
+
+Include these items in the menu:
+
+- Each required skill marked as locked with its reason (do not show it as removable)
+- Each suggested optional skill with one short relevance reason
+- A way to keep or remove optional skills
+- A write-in option to add another skill by name
+- A **Continue without skills** option when no optional skills are required
+
+Follow these interaction rules:
+
+- Do not open a browser or start a server only to show the selection menu.
+- Prefer multi-select when a question tool supports it. Never use single-select to pick from individual skills.
+- If only single-select is available, offer **Use all suggested**, **Customize in chat**, and **Continue without skills**.
+- If a question tool cannot pre-check items, ask the user to select the skills to enable.
+- If the user cancels or dismisses the menu, treat the task as not approved. Pause and ask briefly how to proceed.
+
+### 3. Use the agent's selection tool
+
+Use the matching tool for the current agent:
+
+| Agent | Selection tool or method |
+| --- | --- |
+| Codex | When `visualize:visualize` is available, read and follow it. Show an interactive selection menu that submits choices as a follow-up. |
+| Claude web or desktop | Use an available question tool or custom visual. For a custom visual, read `assets/claude-selector.html`, populate `availableSkills` safely as JSON data (escape `</script>` as `\u003c/script\u003e`), and show it with the visual tool. Use only supported interaction APIs. Never assume clicks reach chat automatically. If the visual cannot submit choices, show copyable directives and wait for the user's message. |
+| Claude Code | When `AskUserQuestion` is available, use it. |
+| OpenCode | When `question` is available, use it. |
+| Antigravity | When `ask_question` is available, use it. |
+| Other agents | When a documented question or selection tool is available, use it. |
+
+If the listed tool is unavailable or fails, use the text fallback below.
+
+### 4. Verify and apply choices
+
+Follow these rules after the user submits choices:
+
+1. Check every added skill name against the session catalog.
+2. If an added skill is available, unambiguous, and safe, state its relevance in one short sentence and proceed.
+3. If an added skill is ambiguous, list the matching scoped names and ask the user to clarify.
+4. If an added skill is unavailable, follow `references/unavailable-skills.md` to help the user find, review, or install it.
+5. When higher-priority instructions permit, follow the selected choices for this task.
+6. If a required skill cannot be disabled, explain why. Never pretend that you disabled it.
+
+## Text fallback
+
+If the agent has no selection menu, list the required skills, suggested skills, and short reasons in chat. Ask the user to reply using one or more directives, separated by commas or new lines:
+
+- `on <skill>` — enable a skill for this task
+- `off <skill>` — remove a suggested skill for this task
+- `add <skill>` — add another skill by name (verify availability first)
+- `none` — disable all optional skills (required skills remain active)
+- `skip` — bypass selection and start with no optional skills
+- `continue` — accept the current choices (or suggested defaults if sent alone) and start
+
+Wait for the user's reply before starting the underlying task.
+
+## Mid-task additions
+
+If another skill becomes necessary during the task:
+
+- If the skill is optional and confirmation is permitted, tell the user why it helps and offer a choice before loading it.
+- If higher-priority instructions require the skill, state why you must load it and continue.
+
+## Limits
+
+Unless the user specifies otherwise, apply choices only to the current task. Do not change global settings.
+
+NOTE: This skill does not guarantee automatic invocation on every prompt or control the agent's skill system.

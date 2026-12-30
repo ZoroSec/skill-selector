@@ -1,0 +1,80 @@
+name: Validate Skill Selector
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate SKILL.md frontmatter and referenced files
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const skillPath = "skills/skill-selector/SKILL.md";
+            const text = fs.readFileSync(skillPath, "utf8");
+            const match = text.match(/^---\n([\s\S]*?)\n---/);
+            if (!match) throw new Error("Missing YAML frontmatter in SKILL.md");
+            const fm = match[1];
+            const nameMatch = fm.match(/^name:\s*(.+)$/m);
+            if (!nameMatch || nameMatch[1].trim() !== "skill-selector") {
+              throw new Error("Frontmatter name must match folder name: skill-selector");
+            }
+            if (!/^description:/m.test(fm)) {
+              throw new Error("Frontmatter description is missing");
+            }
+            for (const rel of ["assets/claude-selector.html", "references/unavailable-skills.md"]) {
+              const target = path.join("skills/skill-selector", rel);
+              if (!fs.existsSync(target)) throw new Error("Missing referenced file: " + target);
+              if (!text.includes(rel)) throw new Error("SKILL.md does not reference: " + rel);
+            }
+            console.log("SKILL.md frontmatter and references OK");
+          '
+
+      - name: Syntax-check HTML widget inline script
+        run: |
+          node -e '
+            const fs = require("fs");
+            const html = fs
+              .readFileSync("skills/skill-selector/assets/claude-selector.html", "utf8")
+              .replace(/<!--[\s\S]*?-->/g, "");
+            const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+            if (scripts.length !== 1) throw new Error("Expected exactly 1 inline script block");
+            fs.writeFileSync("/tmp/widget.js", scripts[0][1]);
+            console.log("Extracted inline script");
+          '
+          node --check /tmp/widget.js
+
+      - name: Check release link matches tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          README="$(cat README.md)"
+          if [[ "$README" != *"releases/download/${TAG}/skill-selector-${TAG}.zip"* ]]; then
+            echo "README.md release link does not match tag ${TAG}"
+            exit 1
+          fi
+          echo "Release link matches ${TAG}"
+
+      - name: Build Claude upload ZIP artifact
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p dist
+          (cd skills && zip -r "../dist/skill-selector-${TAG}.zip" skill-selector -x "*/.*" "*.zip")
+
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: claude-skill-zip
+          path: dist/*.zip

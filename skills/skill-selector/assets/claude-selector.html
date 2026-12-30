@@ -1,36 +1,768 @@
-<section id="skill-selector">
-  <h2>Choose skills</h2>
-  <p>Select skills for this task. Add another available skill by name.</p>
-  <div id="skills"></div>
-  <label for="additional">Add skill</label>
-  <input id="additional" placeholder="Skill name">
-  <button id="add" type="button">Add</button>
-  <button id="finish" type="button">Prepare selection</button>
-  <label for="result">Copy this selection into the chat</label>
-  <textarea id="result" rows="4" readonly></textarea>
-  <script>
-    // Replace this example with skills actually available in the current session.
-    const availableSkills = [];
-    const selections = new Map();
-    const list = document.getElementById('skills');
-    function addSkill(name, reason, checked) {
-      if (!name || selections.has(name)) return;
-      const label = document.createElement('label');
-      label.style.display = 'block';
-      const input = document.createElement('input');
-      input.type = 'checkbox'; input.checked = checked;
-      label.append(input, document.createTextNode(' ' + name + (reason ? ' — ' + reason : '')));
-      list.append(label); selections.set(name, input);
+<!DOCTYPE html>
+<!--
+  Skill Selector widget template for Claude web/desktop artifacts and custom visuals.
+  - Standalone Artifact hosts can render this complete document as-is.
+  - Fragment-only hosts can inline the style, section#skill-selector, and script blocks.
+  - When replacing `availableSkills` with generated JSON data, escape closing script tags as `\u003c/script\u003e`.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Choose skills</title>
+  <style>
+    #skill-selector {
+      --bg: #ffffff;
+      --surface: #f6f7f9;
+      --surface-hover: #eef0f4;
+      --border: #d8dde6;
+      --text: #16181d;
+      --muted: #5a6270;
+      --accent: #2563eb;
+      --accent-text: #ffffff;
+      --focus: #2563eb;
+      --badge-bg: #e8eefc;
+      --badge-text: #1e40af;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --danger: #b91c1c;
+
+      color-scheme: light dark;
+      box-sizing: border-box;
+      max-width: 680px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
     }
-    availableSkills.forEach(skill => addSkill(skill.name, skill.reason, true));
-    document.getElementById('add').addEventListener('click', () => {
-      const field = document.getElementById('additional');
-      addSkill(field.value.trim(), 'Verify availability before use', true); field.value = '';
-    });
-    document.getElementById('finish').addEventListener('click', () => {
-      const selected = [...selections].filter(([, input]) => input.checked).map(([name]) => name);
-      const excluded = [...selections].filter(([, input]) => !input.checked).map(([name]) => name);
-      document.getElementById('result').value = 'Use these skills: ' + (selected.join(', ') || 'none') + '. Skip: ' + (excluded.join(', ') || 'none') + '. Continue after verifying availability.';
-    });
+
+    @media (prefers-color-scheme: dark) {
+      #skill-selector {
+        --bg: #16181d;
+        --surface: #1f232b;
+        --surface-hover: #272c36;
+        --border: #343b48;
+        --text: #f3f4f6;
+        --muted: #a1a9b8;
+        --accent: #60a5fa;
+        --accent-text: #0f172a;
+        --focus: #93c5fd;
+        --badge-bg: #1e3a5f;
+        --badge-text: #bfdbfe;
+        --warn-bg: #451a03;
+        --warn-text: #fde68a;
+        --danger: #fca5a5;
+      }
+    }
+
+    #skill-selector *,
+    #skill-selector *::before,
+    #skill-selector *::after {
+      box-sizing: border-box;
+    }
+
+    #skill-selector .ss-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    #skill-selector h2 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.25;
+    }
+
+    #skill-selector .ss-subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    #skill-selector .ss-count {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    #skill-selector .ss-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    #skill-selector .ss-filter {
+      flex: 1 1 180px;
+      min-width: 0;
+    }
+
+    #skill-selector input[type="search"],
+    #skill-selector input[type="text"],
+    #skill-selector textarea {
+      width: 100%;
+      min-height: 36px;
+      padding: 7px 10px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+    }
+
+    #skill-selector textarea {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.4;
+      resize: vertical;
+      min-height: 92px;
+    }
+
+    #skill-selector button {
+      min-height: 36px;
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    #skill-selector button:hover {
+      background: var(--surface-hover);
+    }
+
+    #skill-selector button.ss-primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: transparent;
+    }
+
+    #skill-selector button.ss-primary:hover {
+      filter: brightness(0.95);
+    }
+
+    #skill-selector button.ss-small {
+      min-height: 30px;
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+
+    #skill-selector button.ss-remove {
+      color: var(--danger);
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+
+    #skill-selector :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    #skill-selector .ss-groups {
+      max-height: 340px;
+      overflow-y: auto;
+      padding-right: 2px;
+      margin-bottom: 12px;
+    }
+
+    #skill-selector fieldset {
+      margin: 0 0 12px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      min-width: 0;
+    }
+
+    #skill-selector fieldset:last-child {
+      margin-bottom: 0;
+    }
+
+    #skill-selector legend {
+      padding: 0 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    #skill-selector .ss-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 7px 8px;
+      border-radius: 8px;
+    }
+
+    #skill-selector .ss-row:hover {
+      background: var(--surface);
+    }
+
+    #skill-selector .ss-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin: 3px 0 0;
+      flex-shrink: 0;
+      accent-color: var(--accent);
+    }
+
+    #skill-selector .ss-row label {
+      flex: 1 1 auto;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    #skill-selector .ss-row.ss-locked label {
+      cursor: default;
+    }
+
+    #skill-selector .ss-name-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #skill-selector .ss-name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    #skill-selector .ss-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+    }
+
+    #skill-selector .ss-badge-warn {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+
+    #skill-selector .ss-reason {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    #skill-selector .ss-empty {
+      margin: 0;
+      padding: 12px;
+      background: var(--surface);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    #skill-selector .ss-add-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    #skill-selector .ss-add-form input {
+      flex: 1 1 200px;
+      min-width: 0;
+    }
+
+    #skill-selector .ss-label {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    #skill-selector .ss-output-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    #skill-selector .ss-status {
+      min-height: 1.4em;
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    #skill-selector .ss-hidden {
+      display: none !important;
+    }
+
+    #skill-selector .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+  <section id="skill-selector" aria-labelledby="ss-title">
+    <div class="ss-header">
+      <div>
+        <h2 id="ss-title">Choose skills</h2>
+        <p class="ss-subtitle">Keep, remove, or add skills for this task, then copy the selection into chat.</p>
+      </div>
+      <span id="ss-count" class="ss-count">0 selected</span>
+    </div>
+
+    <div class="ss-toolbar">
+      <div class="ss-filter">
+        <label for="ss-filter-input" class="sr-only">Filter skills</label>
+        <input id="ss-filter-input" type="search" placeholder="Filter skills by name or reason" autocomplete="off" spellcheck="false">
+      </div>
+      <button id="ss-btn-recommended" type="button" class="ss-small">Recommended</button>
+      <button id="ss-btn-all" type="button" class="ss-small">Select all</button>
+      <button id="ss-btn-none" type="button" class="ss-small">None</button>
+    </div>
+
+    <div id="ss-groups" class="ss-groups"></div>
+    <p id="ss-empty-catalog" class="ss-empty ss-hidden">No session skills provided. Add an available skill by name below.</p>
+    <div id="ss-empty-filter" class="ss-empty ss-hidden">
+      <span id="ss-empty-filter-text">No skills match this filter.</span>
+      <button id="ss-btn-clear-filter" type="button" class="ss-small" style="margin-left: 8px;">Clear filter</button>
+    </div>
+
+    <form id="ss-add-form" class="ss-add-form" novalidate>
+      <label for="ss-additional" class="sr-only">Add skill by name</label>
+      <input id="ss-additional" type="text" maxlength="100" placeholder="Add another skill by name" autocomplete="off" spellcheck="false" enterkeyhint="done">
+      <button id="ss-btn-add" type="submit">Add</button>
+    </form>
+
+    <div>
+      <label for="ss-result" class="ss-label">Copy this selection into chat</label>
+      <textarea id="ss-result" rows="5" readonly spellcheck="false"></textarea>
+      <div class="ss-output-actions">
+        <button id="ss-btn-copy" type="button" class="ss-primary">Copy selection</button>
+        <button id="ss-btn-select-text" type="button">Select text</button>
+      </div>
+    </div>
+
+    <p id="ss-status" class="ss-status" role="status" aria-live="polite" aria-atomic="true"></p>
+  </section>
+
+  <script>
+    (() => {
+      /*
+        Replace `availableSkills` with skills actually available in the current session.
+        Entry shape:
+          { name: "skill-name", reason: "Short reason", status: "required" | "recommended" | "other" }
+        Legacy `{ name, reason }` entries default to status "recommended".
+        Boolean shortcuts `required: true` and `recommended: false` are also supported.
+      */
+      const availableSkills = [];
+
+      const MAX_NAME_LENGTH = 100;
+      const CONTROL_CHARS = /[\x00-\x1f\x7f]/;
+      const GROUP_ORDER = ['required', 'recommended', 'other', 'added'];
+      const GROUP_TITLES = {
+        required: 'Required (locked)',
+        recommended: 'Recommended',
+        other: 'Other available',
+        added: 'Added manually'
+      };
+
+      const elCount = document.getElementById('ss-count');
+      const elFilter = document.getElementById('ss-filter-input');
+      const elGroups = document.getElementById('ss-groups');
+      const elEmptyCatalog = document.getElementById('ss-empty-catalog');
+      const elEmptyFilter = document.getElementById('ss-empty-filter');
+      const elEmptyFilterText = document.getElementById('ss-empty-filter-text');
+      const elClearFilter = document.getElementById('ss-btn-clear-filter');
+      const elAddForm = document.getElementById('ss-add-form');
+      const elAdditional = document.getElementById('ss-additional');
+      const elBtnRecommended = document.getElementById('ss-btn-recommended');
+      const elBtnAll = document.getElementById('ss-btn-all');
+      const elBtnNone = document.getElementById('ss-btn-none');
+      const elResult = document.getElementById('ss-result');
+      const elBtnCopy = document.getElementById('ss-btn-copy');
+      const elBtnSelectText = document.getElementById('ss-btn-select-text');
+      const elStatus = document.getElementById('ss-status');
+
+      const entries = new Map();
+      const fieldsets = new Map();
+      let nextId = 1;
+      let copyResetTimer = null;
+
+      function announce(message) {
+        elStatus.textContent = message;
+      }
+
+      function normalizeName(raw) {
+        if (typeof raw !== 'string') return '';
+        return raw.trim().replace(/\s+/g, ' ');
+      }
+
+      function validateSkillName(raw) {
+        const name = normalizeName(raw);
+        if (!name) return { ok: false, error: 'Enter a skill name first.' };
+        if (CONTROL_CHARS.test(raw)) return { ok: false, error: 'Skill names cannot contain line breaks or control characters.' };
+        if (name.includes(',')) return { ok: false, error: 'Enter one skill name at a time without commas.' };
+        if (name.length > MAX_NAME_LENGTH) return { ok: false, error: 'Skill name must be 100 characters or fewer.' };
+        return { ok: true, name };
+      }
+
+      function resolveStatus(raw) {
+        if (raw.status === 'required' || raw.required === true) return 'required';
+        if (raw.status === 'other' || raw.recommended === false) return 'other';
+        if (raw.status === 'added') return 'added';
+        return 'recommended';
+      }
+
+      function ensureGroup(status) {
+        if (fieldsets.has(status)) return fieldsets.get(status);
+        const fs = document.createElement('fieldset');
+        const legend = document.createElement('legend');
+        legend.textContent = GROUP_TITLES[status];
+        fs.appendChild(legend);
+        fieldsets.set(status, fs);
+        elGroups.appendChild(fs);
+        return fs;
+      }
+
+      function rebuildGroupOrder() {
+        GROUP_ORDER.forEach((status) => {
+          const fs = fieldsets.get(status);
+          if (fs) elGroups.appendChild(fs);
+        });
+      }
+
+      function createEntry(raw, isManual) {
+        if (!raw || typeof raw !== 'object') return false;
+        const checkedName = validateSkillName(raw.name);
+        if (!checkedName.ok) return false;
+
+        const name = checkedName.name;
+        const key = name.toLowerCase();
+        if (entries.has(key)) return false;
+
+        const status = isManual ? 'added' : resolveStatus(raw);
+        const reason = typeof raw.reason === 'string'
+          ? raw.reason.trim()
+          : (isManual ? 'Verify availability before use.' : '');
+        const locked = status === 'required';
+        const initialChecked = locked || status === 'recommended' || status === 'added';
+
+        const id = 'ss-item-' + nextId++;
+        const reasonId = id + '-reason';
+        const row = document.createElement('div');
+        row.className = locked ? 'ss-row ss-locked' : 'ss-row';
+
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.id = id;
+        input.checked = initialChecked;
+        input.disabled = locked;
+        if (reason) input.setAttribute('aria-describedby', reasonId);
+
+        const label = document.createElement('label');
+        label.htmlFor = id;
+
+        const nameLine = document.createElement('span');
+        nameLine.className = 'ss-name-line';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'ss-name';
+        nameEl.textContent = name;
+        nameLine.appendChild(nameEl);
+
+        if (locked) {
+          const badge = document.createElement('span');
+          badge.className = 'ss-badge';
+          badge.textContent = 'Required';
+          nameLine.appendChild(badge);
+        } else if (status === 'added') {
+          const badge = document.createElement('span');
+          badge.className = 'ss-badge ss-badge-warn';
+          badge.textContent = 'Added';
+          nameLine.appendChild(badge);
+        }
+
+        label.appendChild(nameLine);
+
+        if (reason) {
+          const reasonEl = document.createElement('span');
+          reasonEl.className = 'ss-reason';
+          reasonEl.id = reasonId;
+          reasonEl.textContent = reason;
+          label.appendChild(reasonEl);
+        }
+
+        row.appendChild(input);
+        row.appendChild(label);
+
+        if (status === 'added') {
+          const removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.className = 'ss-small ss-remove';
+          removeBtn.textContent = 'Remove';
+          removeBtn.setAttribute('aria-label', 'Remove ' + name);
+          removeBtn.addEventListener('click', () => {
+            row.remove();
+            entries.delete(key);
+            updateView();
+            announce('Removed ' + name + '.');
+            elAdditional.focus();
+          });
+          row.appendChild(removeBtn);
+        }
+
+        input.addEventListener('change', () => {
+          updateOutput();
+          announce((input.checked ? 'Enabled ' : 'Removed ') + name + '.');
+        });
+
+        ensureGroup(status).appendChild(row);
+        rebuildGroupOrder();
+
+        entries.set(key, {
+          name,
+          reason,
+          status,
+          locked,
+          input,
+          row,
+          searchText: (name + ' ' + reason).toLowerCase()
+        });
+        return true;
+      }
+
+      function updateOutput() {
+        const lines = [];
+        let selectedCount = 0;
+        let requiredCount = 0;
+        let addedCount = 0;
+
+        entries.forEach((item) => {
+          if (item.locked) {
+            requiredCount += 1;
+            selectedCount += 1;
+            lines.push('on ' + item.name);
+            return;
+          }
+          if (item.status === 'added') {
+            if (item.input.checked) {
+              addedCount += 1;
+              selectedCount += 1;
+              lines.push('add ' + item.name);
+            }
+            return;
+          }
+          if (item.input.checked) {
+            selectedCount += 1;
+            lines.push('on ' + item.name);
+          } else if (item.status === 'recommended') {
+            lines.push('off ' + item.name);
+          }
+        });
+
+        if (selectedCount === 0) {
+          lines.unshift('none');
+        }
+        lines.push('continue');
+        elResult.value = lines.join('\n');
+
+        const parts = [selectedCount + ' selected'];
+        if (requiredCount > 0) parts.push(requiredCount + ' required');
+        if (addedCount > 0) parts.push(addedCount + ' added');
+        elCount.textContent = parts.join(' \u00b7 ');
+      }
+
+      function applyFilter() {
+        const query = elFilter.value.trim().toLowerCase();
+        const total = entries.size;
+        let visibleTotal = 0;
+
+        const countsByGroup = new Map();
+        entries.forEach((item) => {
+          const match = !query || item.searchText.includes(query);
+          item.row.classList.toggle('ss-hidden', !match);
+          if (match) {
+            visibleTotal += 1;
+            countsByGroup.set(item.status, (countsByGroup.get(item.status) || 0) + 1);
+          }
+        });
+
+        fieldsets.forEach((fs, status) => {
+          fs.classList.toggle('ss-hidden', !countsByGroup.get(status));
+        });
+
+        elFilter.disabled = total === 0;
+        elEmptyCatalog.classList.toggle('ss-hidden', total > 0);
+        const noMatches = total > 0 && visibleTotal === 0;
+        elEmptyFilter.classList.toggle('ss-hidden', !noMatches);
+        if (noMatches) {
+          elEmptyFilterText.textContent = 'No skills match "' + elFilter.value.trim() + '".';
+        }
+      }
+
+      function updateView() {
+        applyFilter();
+        updateOutput();
+      }
+
+      function selectTextFallback() {
+        elResult.focus();
+        elResult.select();
+        elResult.setSelectionRange(0, elResult.value.length);
+      }
+
+      if (Array.isArray(availableSkills)) {
+        availableSkills.forEach((skill) => createEntry(skill, false));
+      }
+
+      elFilter.addEventListener('input', applyFilter);
+      elFilter.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && elFilter.value) {
+          elFilter.value = '';
+          applyFilter();
+          announce('Filter cleared.');
+        }
+      });
+
+      elClearFilter.addEventListener('click', () => {
+        elFilter.value = '';
+        applyFilter();
+        elFilter.focus();
+        announce('Filter cleared.');
+      });
+
+      elAddForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const result = validateSkillName(elAdditional.value);
+        if (!result.ok) {
+          announce(result.error);
+          elAdditional.focus();
+          return;
+        }
+
+        const key = result.name.toLowerCase();
+        if (entries.has(key)) {
+          const existing = entries.get(key);
+          if (!existing.locked && !existing.input.checked) {
+            existing.input.checked = true;
+            updateOutput();
+            announce(existing.name + ' is already listed and is now enabled.');
+          } else {
+            announce(existing.name + ' is already listed.');
+          }
+          elAdditional.select();
+          return;
+        }
+
+        createEntry({ name: result.name, reason: 'Verify availability before use.' }, true);
+        elAdditional.value = '';
+        updateView();
+        announce('Added ' + result.name + '.');
+        elAdditional.focus();
+      });
+
+      elBtnRecommended.addEventListener('click', () => {
+        entries.forEach((item) => {
+          if (item.locked) return;
+          item.input.checked = item.status === 'recommended' || item.status === 'added';
+        });
+        updateOutput();
+        announce('Selected recommended skills.');
+      });
+
+      elBtnAll.addEventListener('click', () => {
+        entries.forEach((item) => {
+          if (!item.locked) item.input.checked = true;
+        });
+        updateOutput();
+        announce('Selected all listed skills.');
+      });
+
+      elBtnNone.addEventListener('click', () => {
+        let hasRequired = false;
+        entries.forEach((item) => {
+          if (item.locked) {
+            hasRequired = true;
+          } else {
+            item.input.checked = false;
+          }
+        });
+        updateOutput();
+        announce(hasRequired ? 'Removed optional skills. Required skills remain enabled.' : 'Removed all optional skills.');
+      });
+
+      elBtnSelectText.addEventListener('click', () => {
+        selectTextFallback();
+        announce('Selection text highlighted. Press Ctrl+C or Cmd+C to copy.');
+      });
+
+      elBtnCopy.addEventListener('click', async () => {
+        const text = elResult.value;
+        let copied = false;
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          try {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+          } catch (_) {
+            copied = false;
+          }
+        }
+
+        if (!copied) {
+          selectTextFallback();
+          try {
+            copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+          } catch (_) {
+            copied = false;
+          }
+        }
+
+        if (copied) {
+          elBtnCopy.textContent = 'Copied';
+          announce('Selection copied to clipboard.');
+          if (copyResetTimer) clearTimeout(copyResetTimer);
+          copyResetTimer = setTimeout(() => {
+            elBtnCopy.textContent = 'Copy selection';
+          }, 1800);
+        } else {
+          announce('Selection text highlighted. Press Ctrl+C or Cmd+C to copy.');
+        }
+      });
+
+      updateView();
+    })();
   </script>
-</section>
+</body>
+</html>
